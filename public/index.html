@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brag Studio</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Brag Studio</h1>
+    <p>Projenden, kendi ElevenLabs sesinle kısa bir tanıtım videosu.</p>
+  </header>
+
+  <section id="health" class="panel" aria-live="polite">Ortam kontrol ediliyor…</section>
+
+  <main class="layout">
+    <form id="job-form" class="panel form" novalidate>
+      <fieldset>
+        <legend>1 · ElevenLabs API anahtarı</legend>
+        <p class="hint">Anahtar yalnızca bu bilgisayarda, <code>data/settings.json</code> içinde saklanır. ElevenLabs → Profil → API Keys.</p>
+        <p id="key-status" class="hint"></p>
+        <div class="row">
+          <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk_…" aria-label="ElevenLabs API anahtarı">
+          <button type="button" id="save-key">Kaydet</button>
+          <button type="button" id="clear-key" class="ghost" hidden>Sil</button>
+        </div>
+        <p id="key-error" class="error" hidden></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>2 · Proje klasörü</legend>
+        <div class="row">
+          <input id="project-path" placeholder="C:\projeler\uygulamam" aria-label="Proje klasörünün tam yolu" spellcheck="false">
+          <button type="button" id="inspect">Doğrula</button>
+        </div>
+        <p id="project-status" class="hint"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>3 · Seslendirmen</legend>
+        <div class="row">
+          <input id="voice-search" type="search" placeholder="Ara: isim, aksan, dil…" aria-label="Seslerde ara">
+          <select id="voice-gender" aria-label="Cinsiyet">
+            <option value="">Tüm cinsiyetler</option>
+            <option value="female">Kadın</option>
+            <option value="male">Erkek</option>
+            <option value="neutral">Nötr</option>
+          </select>
+          <button type="button" id="refresh-voices" class="ghost">Yenile</button>
+        </div>
+        <div id="voices" class="voices" role="radiogroup" aria-label="Seslendirmen"></div>
+        <p id="voice-error" class="error" hidden></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>4 · Video boyutu</legend>
+        <div id="size-presets" class="chips"></div>
+        <div class="row size-row">
+          <label>Genişlik <input id="width" type="number" step="2" min="240" max="3840" value="720"></label>
+          <span aria-hidden="true">×</span>
+          <label>Yükseklik <input id="height" type="number" step="2" min="240" max="3840" value="1080"></label>
+          <div id="aspect-preview" class="aspect" aria-hidden="true"><span></span></div>
+        </div>
+        <p id="size-error" class="error" hidden></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>5 · Dil, ton ve süre</legend>
+        <div class="row wrap">
+          <label>Dil <select id="language"></select></label>
+          <label>Ton <select id="tone"></select></label>
+          <label>Süre <select id="duration"></select></label>
+        </div>
+        <input id="tone-note" maxlength="200" placeholder="Özel ton tarifi, ör. 2016'dan sahte bir Series A lansmanı" hidden>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="music" checked> Müzik</label>
+          <label class="check"><input type="checkbox" id="sfx" checked> Ses efektleri</label>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button type="submit" id="create" class="primary" disabled>Videoyu oluştur</button>
+        <p id="create-hint" class="hint"></p>
+        <p id="form-error" class="error" hidden></p>
+      </div>
+    </form>
+
+    <aside class="panel side">
+      <h2>İlerleme</h2>
+      <p id="job-empty" class="hint">Henüz seçili bir iş yok.</p>
+      <div id="job-view" hidden>
+        <p id="job-title" class="job-title"></p>
+        <ol id="stages" class="stages"></ol>
+        <button type="button" id="cancel" class="ghost" hidden>İptal et</button>
+        <p id="job-error" class="error" hidden></p>
+        <div id="result" hidden>
+          <video id="player" controls playsinline preload="metadata"></video>
+          <div id="downloads" class="row wrap"></div>
+        </div>
+        <details>
+          <summary>Ajan logu</summary>
+          <pre id="log" class="log"></pre>
+        </details>
+      </div>
+      <h2>Geçmiş</h2>
+      <ul id="history" class="history"></ul>
+    </aside>
+  </main>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

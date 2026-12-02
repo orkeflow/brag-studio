@@ -1,6 +1,6 @@
 # Brag Studio
 
-> **Durum:** Bu repo şu an **tasarım + uygulama planı + ajan prompt'u** içeriyor; kod henüz yok. Uygulamayı üretmek için [`PROMPT.md`](PROMPT.md) içindeki prompt'u bu repoda Claude Code'a ver.
+> **Durum:** Uygulama çalışıyor; birim testleri ve `npm run mock` ile uçtan uca arayüz testi geçiyor. Gerçek ElevenLabs + Claude ile duman testi henüz yapılmadı.
 
 Yerel bir proje klasöründen, **kendi ElevenLabs sesinle** ve **istediğin video boyutunda** (ör. 720×1080) kısa bir tanıtım videosu üreten, yalnızca bilgisayarında (`localhost`) çalışan web arayüzü.
 

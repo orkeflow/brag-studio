@@ -1,0 +1,23 @@
+{
+  "name": "brag-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Yerel proje klasöründen, kendi ElevenLabs sesinle brag + Hyperframes tanıtım videosu üreten web arayüzü",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "start": "node server/index.js",
+    "mock": "node server/index.js --mock",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "cross-spawn": "^7.0.6",
+    "express": "^5.1.0",
+    "tree-kill": "^1.2.2"
+  },
+  "devDependencies": {
+    "supertest": "^7.1.4",
+    "vitest": "^3.2.4"
+  }
+}

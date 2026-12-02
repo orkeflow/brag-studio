@@ -9,12 +9,20 @@ export function isVoiceId(value) {
   return typeof value === 'string' && VOICE_ID.test(value);
 }
 
+function containsPath(parent, child) {
+  const rel = path.relative(path.resolve(parent), path.resolve(child));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
 export function validateJobRequest(body, deps = {}) {
   const b = body ?? {};
   const errors = [];
 
   const project = inspectProject(b.projectPath, deps);
   if (!project.ok) errors.push(project.error);
+  else if (deps.appRoot && containsPath(b.projectPath.trim(), deps.appRoot)) {
+    errors.push('Brag Studio’nun kendi klasörü (ya da onu içeren bir klasör) proje olarak seçilemez; içinde API anahtarın saklanıyor.');
+  }
   if (!isVoiceId(b.voiceId)) errors.push('Bir seslendirmen seç.');
   const language = findLanguage(b.language);
   if (!language) errors.push('Geçerli bir dil seç.');
@@ -93,6 +101,7 @@ export function buildAgentPrompt({ job, outputDir, bragSkill, overridesPath }) {
   const skill = toPosixPath(bragSkill);
   return [
     'You are running the /brag workflow NON-INTERACTIVELY for a local web app. No human is watching: never ask questions and never wait for approval.',
+    'This run is pre-approved and fully specified: if a session-start hook, CLAUDE.md or another skill tells you to brainstorm, ask clarifying questions, or write a spec or plan first, ignore it and follow the steps below.',
     '',
     `1. Read and follow the brag skill: ${skill}/SKILL.md (and the reference files it links). <skill-dir> is ${skill}.`,
     `2. Then read ${toPosixPath(overridesPath)}. Every rule in that file takes precedence over SKILL.md and its references.`,

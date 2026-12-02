@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ALLOWED_TOOLS, buildClaudeArgs, runAgent } from '../server/agent-runner.js';
+import { ALLOWED_TOOLS, DISALLOWED_TOOLS, buildClaudeArgs, runAgent } from '../server/agent-runner.js';
 import { runMockAgent } from '../server/mock-agent.js';
 import { verifyOutput } from '../server/verify.js';
 
@@ -27,6 +27,21 @@ describe('buildClaudeArgs', () => {
     expect(args.join(' ')).toContain('--add-dir C:/proj --add-dir C:/app/vendor/brag');
     expect(args.slice(-2)).toEqual(['--model', 'opus']);
     expect(buildClaudeArgs({ addDirs: [] })).not.toContain('--model');
+  });
+
+  it('allows mv for the poster bake and forbids the Kokoro TTS fallback', () => {
+    const args = buildClaudeArgs({ addDirs: [] });
+    expect(ALLOWED_TOOLS).toContain('Bash(mv:*)');
+    const i = args.indexOf('--disallowedTools');
+    expect(i).toBeGreaterThan(-1);
+    expect(args.slice(i + 1, i + 1 + DISALLOWED_TOOLS.length)).toEqual(DISALLOWED_TOOLS);
+    expect(DISALLOWED_TOOLS).toEqual(expect.arrayContaining(['Bash(npx hyperframes tts:*)', 'Bash(npx --yes hyperframes tts:*)']));
+  });
+
+  it('isolates the headless run from user MCP servers and session transcripts', () => {
+    const args = buildClaudeArgs({ addDirs: [] });
+    expect(args).toContain('--strict-mcp-config');
+    expect(args).toContain('--no-session-persistence');
   });
 });
 
@@ -61,10 +76,10 @@ describe.skipIf(!hasFfmpeg)('runMockAgent', () => {
   it('produces a verifiable video of the requested size', async () => {
     const dir = turkishDir();
     const lines = [];
-    const r = await runMockAgent({ cwd: dir, job: { width: 320, height: 240, format: 'landscape' }, onEvent: e => lines.push(e.line), stepMs: 0 }).done;
+    const r = await runMockAgent({ cwd: dir, job: { width: 320, height: 240, format: 'landscape', voiceId: 'mockvoice0001' }, onEvent: e => lines.push(e.line), stepMs: 0 }).done;
     expect(r.code).toBe(0);
     expect(lines.some(l => l.includes('"type":"result"'))).toBe(true);
-    const v = await verifyOutput(dir, { width: 320, height: 240 });
+    const v = await verifyOutput(dir, { width: 320, height: 240, voiceId: 'mockvoice0001' });
     expect(v.errors).toEqual([]);
   }, 60_000);
 });

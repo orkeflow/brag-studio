@@ -1,16 +1,40 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runCommand } from './health.js';
 
 const DELIVERABLES = ['brag.mp4', 'brag.jpg', 'share-copy.txt', 'brag-plan.md'];
 
-export async function verifyOutput(outputDir, { width, height }, { run = runCommand, exists = fs.existsSync } = {}) {
+// tools/tts-elevenlabs.mjs writes voiceover.elevenlabs.json next to the wav; a Kokoro (or any other) wav has no match.
+function checkProvenance(wavPath, voiceId, readFile) {
+  let provenance;
+  try {
+    provenance = JSON.parse(String(readFile(path.join(path.dirname(wavPath), 'voiceover.elevenlabs.json'))));
+  } catch {
+    return ['Seslendirme ElevenLabs aracıyla üretilmemiş (voiceover.elevenlabs.json yok); ajan başka bir ses kullanmış olabilir.'];
+  }
+  const sha256 = crypto.createHash('sha256').update(readFile(wavPath)).digest('hex');
+  if (provenance.sha256 !== sha256) {
+    return ['voiceover.wav ElevenLabs aracından sonra değiştirilmiş; video seçilen sesle anlatılmamış olabilir.'];
+  }
+  if (voiceId && provenance.voiceId !== voiceId) return [`Seslendirme farklı bir sesle yapılmış (${provenance.voiceId}).`];
+  return [];
+}
+
+export async function verifyOutput(
+  outputDir,
+  { width, height, voiceId },
+  { run = runCommand, exists = fs.existsSync, readFile = fs.readFileSync } = {},
+) {
   const mp4 = path.join(outputDir, 'brag.mp4');
   if (!exists(mp4)) return { ok: false, errors: ['brag.mp4 oluşmadı.'], info: null };
 
   const errors = [];
-  if (!exists(path.join(outputDir, 'composition', 'assets', 'voiceover.wav'))) {
+  const wavPath = path.join(outputDir, 'composition', 'assets', 'voiceover.wav');
+  if (!exists(wavPath)) {
     errors.push('ElevenLabs seslendirmesi (composition/assets/voiceover.wav) bulunamadı.');
+  } else {
+    errors.push(...checkProvenance(wavPath, voiceId, readFile));
   }
 
   const r = await run('ffprobe', [

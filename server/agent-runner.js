@@ -7,8 +7,11 @@ export const ALLOWED_TOOLS = [
   'Read', 'Write', 'Edit', 'Glob', 'Grep', 'TodoWrite', 'Skill',
   'Bash(npx hyperframes:*)', 'Bash(npx --yes hyperframes:*)',
   'Bash(ffmpeg:*)', 'Bash(ffprobe:*)', 'Bash(node:*)', 'Bash(uv run:*)',
-  'Bash(mkdir:*)', 'Bash(cp:*)', 'Bash(ls:*)', 'Bash(cd:*)', 'Bash(cat:*)', 'Bash(date:*)',
+  'Bash(mkdir:*)', 'Bash(cp:*)', 'Bash(mv:*)', 'Bash(ls:*)', 'Bash(cd:*)', 'Bash(cat:*)', 'Bash(date:*)',
 ];
+
+// brag's own voiceover step uses Kokoro through `npx hyperframes tts`; the app requires ElevenLabs instead.
+export const DISALLOWED_TOOLS = ['Bash(npx hyperframes tts:*)', 'Bash(npx --yes hyperframes tts:*)'];
 
 export function buildClaudeArgs({ addDirs = [], model } = {}) {
   const args = [
@@ -16,7 +19,10 @@ export function buildClaudeArgs({ addDirs = [], model } = {}) {
     '--output-format', 'stream-json',
     '--verbose',
     '--permission-mode', 'acceptEdits',
+    '--no-session-persistence',
+    '--strict-mcp-config',
     '--allowedTools', ...ALLOWED_TOOLS,
+    '--disallowedTools', ...DISALLOWED_TOOLS,
   ];
   for (const dir of addDirs) args.push('--add-dir', dir);
   if (model) args.push('--model', model);

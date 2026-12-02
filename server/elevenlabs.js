@@ -10,7 +10,11 @@ export class ElevenLabsError extends Error {
 }
 
 function messageFor(status, body) {
+  const detailStatus = typeof body?.detail === 'object' ? body.detail?.status : null;
+  if (detailStatus === 'quota_exceeded') return 'ElevenLabs karakter kotan doldu. Planını yükselt ya da kotanın yenilenmesini bekle.';
+  if (detailStatus === 'missing_permissions') return 'ElevenLabs API anahtarının gerekli izinleri yok (Text to Speech ve Voices okuma izni gerekli).';
   if (status === 401) return 'ElevenLabs API anahtarı geçersiz ya da gerekli izinlere sahip değil.';
+  if (status === 402) return 'Bu ses ya da işlem ücretli bir ElevenLabs planı gerektiriyor.';
   if (status === 429) return 'ElevenLabs kota ya da oran sınırına takıldı. Biraz sonra tekrar dene veya planını kontrol et.';
   if (status === 404) return 'Seçilen ses ElevenLabs hesabında bulunamadı.';
   const detail = typeof body?.detail === 'string' ? body.detail : body?.detail?.message;

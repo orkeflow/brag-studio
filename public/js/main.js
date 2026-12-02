@@ -1,5 +1,6 @@
 import { api, apiBlob } from './api.js';
 import { filterVoices, renderVoices } from './voices.js';
+import { blocksImplicitSubmit } from './keys.js';
 import { SIZE_PRESETS, validateSize, aspectLabel } from '/shared/sizes.js';
 import { LANGUAGES, TONES, DURATION_CHOICES } from '/shared/options.js';
 import { STAGES, stageIndex } from '/shared/stages.js';
@@ -338,6 +339,12 @@ function initForm() {
   $('width').addEventListener('input', onSizeChange);
   $('height').addEventListener('input', onSizeChange);
   $('job-form').addEventListener('submit', submit);
+  $('job-form').addEventListener('keydown', e => {
+    if (!blocksImplicitSubmit(e)) return;
+    e.preventDefault();
+    if (e.target.id === 'api-key') saveKey();
+    if (e.target.id === 'project-path') inspect();
+  });
 }
 
 initForm();

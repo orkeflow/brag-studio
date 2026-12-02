@@ -105,7 +105,7 @@ export function createApp({ settings, eleven, jobs, checkTools, paths, mock = fa
       const missing = h.checks.filter(c => !c.ok).map(c => c.label).join(', ');
       return res.status(409).json({ error: `Ortam hazır değil: ${missing}` });
     }
-    const v = validateJobRequest(req.body);
+    const v = validateJobRequest(req.body, { appRoot: paths.root });
     if (!v.ok) return res.status(400).json({ error: v.errors.join(' '), details: v.errors });
     res.status(201).json(jobs.create(v.job));
   });

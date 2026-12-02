@@ -48,6 +48,15 @@ describe('validateJobRequest', () => {
     expect(r.job.sfx).toBe(true);
   });
 
+  it('refuses a project folder that contains Brag Studio itself (its data/ holds the API key)', () => {
+    const dir = projectDir();
+    const inside = validateJobRequest(validBody(dir), { appRoot: path.join(dir, 'brag-studio') });
+    expect(inside.ok).toBe(false);
+    expect(inside.errors.join(' ')).toMatch(/Brag Studio/);
+    expect(validateJobRequest(validBody(dir), { appRoot: dir }).ok).toBe(false);
+    expect(validateJobRequest(validBody(dir), { appRoot: path.join(os.tmpdir(), 'bs-elsewhere', 'brag-studio') }).ok).toBe(true);
+  });
+
   it('validates voice ids', () => {
     expect(isVoiceId('21m00Tcm4TlvDq8ikWAM')).toBe(true);
     expect(isVoiceId('../etc')).toBe(false);
@@ -96,5 +105,11 @@ describe('overrides and prompt', () => {
     expect(prompt).toContain('720x1080');
     expect(prompt).toContain('Türkçe (tr)');
     expect(prompt).toContain('/brag --voice --format vertical');
+  });
+
+  it('tells the headless agent to ignore interactive session-start workflows', () => {
+    const prompt = buildAgentPrompt({ job: JOB, outputDir, bragSkill: 'C:\\app\\vendor\\brag\\skills\\brag', overridesPath: `${outputDir}\\brag-overrides.md` });
+    expect(prompt).toMatch(/brainstorm/i);
+    expect(prompt).toMatch(/pre-approved/i);
   });
 });

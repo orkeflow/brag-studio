@@ -9,7 +9,7 @@ const OK_VERIFY = { ok: true, errors: [], info: { width: 720, height: 1080, dura
 const text = t => ({ type: 'assistant', message: { content: [{ type: 'text', text: t }] } });
 const bash = c => ({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: c } }] } });
 
-function setup({ events = [], exit = { code: 0 }, verifyResult = OK_VERIFY, apiKey = KEY } = {}) {
+function setup({ events = [], exit = { code: 0 }, verifyResult = OK_VERIFY, apiKey = KEY, validateKey = async () => true, duringRun = null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-run-'));
   const paths = {
     overridesTemplate: path.resolve('agent/brag-overrides.md'),
@@ -17,13 +17,20 @@ function setup({ events = [], exit = { code: 0 }, verifyResult = OK_VERIFY, apiK
     bragSkill: '/app/vendor/brag/skills/brag',
     bragDir: '/app/vendor/brag',
   };
-  const seen = { agentOpts: null, logs: [], stages: [] };
+  const seen = { agentOpts: null, logs: [], stages: [], canceled: false };
   const agentImpl = opts => {
     seen.agentOpts = opts;
     for (const e of events) opts.onEvent({ type: 'line', line: JSON.stringify(e) });
-    return { done: Promise.resolve(exit), cancel: async () => {} };
+    if (duringRun) {
+      // a run that only ends when the app cancels it
+      let resolve;
+      const done = new Promise(r => (resolve = r));
+      duringRun(dir);
+      return { done, cancel: async () => { seen.canceled = true; resolve({ code: 1 }); } };
+    }
+    return { done: Promise.resolve(exit), cancel: async () => { seen.canceled = true; } };
   };
-  const startRun = createJobRunner({ paths, getApiKey: async () => apiKey, agentImpl, verify: async () => verifyResult, pollMs: 10 });
+  const startRun = createJobRunner({ paths, getApiKey: async () => apiKey, validateKey, agentImpl, verify: async () => verifyResult, pollMs: 10 });
   const job = {
     id: 'j1',
     config: {
@@ -89,6 +96,48 @@ describe('createJobRunner', () => {
     const { run, seen } = setup({ apiKey: null });
     expect(await run()).toEqual({ ok: false, error: 'ElevenLabs API anahtarı kayıtlı değil.' });
     expect(seen.agentOpts).toBeNull();
+  });
+
+  it('gives long renders room via Claude Code Bash timeouts', async () => {
+    const { run, seen } = setup();
+    await run();
+    expect(seen.agentOpts.env.BASH_DEFAULT_TIMEOUT_MS).toBe('600000');
+    expect(seen.agentOpts.env.BASH_MAX_TIMEOUT_MS).toBe('1800000');
+  });
+
+  it('checks the key with ElevenLabs before spending a Claude run', async () => {
+    const { run, seen } = setup({ validateKey: async () => { throw new Error('ElevenLabs kota ya da oran sınırına takıldı.'); } });
+    expect(await run()).toEqual({ ok: false, error: 'ElevenLabs kota ya da oran sınırına takıldı.' });
+    expect(seen.agentOpts).toBeNull();
+  });
+
+  it('reports the TTS tool error instead of a missing video when the agent exits cleanly', async () => {
+    const { run, dir } = setup({
+      events: [{ type: 'result', subtype: 'success', is_error: false, result: 'TTS failed, stopping.' }],
+      verifyResult: { ok: false, errors: ['brag.mp4 oluşmadı.'], info: null },
+    });
+    fs.writeFileSync(path.join(dir, 'tts-error.json'), JSON.stringify({ status: 429, message: 'ElevenLabs kota ya da oran sınırına takıldı.' }));
+    expect(await run()).toEqual({ ok: false, error: 'Seslendirme (ElevenLabs) başarısız: ElevenLabs kota ya da oran sınırına takıldı.' });
+  });
+
+  it('stops the agent as soon as the TTS tool fails and shows its message', async () => {
+    const { run, seen } = setup({
+      duringRun: dir => setTimeout(() => fs.writeFileSync(path.join(dir, 'tts-error.json'), JSON.stringify({ status: 401, message: 'ElevenLabs API anahtarı geçersiz ya da gerekli izinlere sahip değil.' })), 20),
+    });
+    const r = await run();
+    expect(seen.canceled).toBe(true);
+    expect(r).toEqual({ ok: false, error: 'Seslendirme (ElevenLabs) başarısız: ElevenLabs API anahtarı geçersiz ya da gerekli izinlere sahip değil.' });
+  });
+
+  it('adds what the agent said when verification fails after a clean exit', async () => {
+    const { run } = setup({
+      events: [{ type: 'result', subtype: 'success', is_error: false, result: 'Render failed: Chrome crashed.' }],
+      verifyResult: { ok: false, errors: ['brag.mp4 oluşmadı.'], info: null },
+    });
+    const r = await run();
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain('brag.mp4 oluşmadı.');
+    expect(r.error).toContain('Render failed: Chrome crashed.');
   });
 
   it('reports timeouts and spawn errors in Turkish', async () => {

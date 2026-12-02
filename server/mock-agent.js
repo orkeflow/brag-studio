@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runCommand } from './health.js';
@@ -30,6 +31,9 @@ export function runMockAgent({ cwd, job, onEvent, stepMs = 500 }) {
       bash('node tools/tts-elevenlabs.mjs --job job.json (mock)');
       fs.mkdirSync(assets, { recursive: true });
       await ffmpeg(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=12', wav]);
+      // same provenance file the real ElevenLabs tool writes
+      const sha256 = crypto.createHash('sha256').update(fs.readFileSync(wav)).digest('hex');
+      fs.writeFileSync(path.join(assets, 'voiceover.elevenlabs.json'), JSON.stringify({ voiceId: job.voiceId, sha256, durationSec: 12 }));
     },
     async () => fs.writeFileSync(path.join(cwd, 'composition', 'index.html'), '<!-- mock composition -->'),
     async () => bash('npx hyperframes check'),

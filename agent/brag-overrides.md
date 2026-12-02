@@ -26,6 +26,7 @@
 - {{DURATION_RULE}}
 - Pace guide: roughly 2–2.5 words per second; a 20 s video holds about 40–48 words.
 - If the command fails, stop the run and print its error. Do not fall back to any other voice.
+- Never modify, re-encode, trim or replace `voiceover.wav` or `voiceover.elevenlabs.json` after the command writes them. The app checks the wav's checksum against that file, and a changed wav fails the job.
 
 ## 5. Language of on-screen text
 - Copy quoted verbatim from the project stays exactly as written.

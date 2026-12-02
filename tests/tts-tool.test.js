@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { parseArgs, runTts } from '../tools/tts-elevenlabs.mjs';
 import { ElevenLabsError } from '../server/elevenlabs.js';
 
@@ -48,6 +50,25 @@ describe('runTts', () => {
     expect(result).toEqual({ durationSec: 3.21, out: args.out, voiceId: 'voice00000001' });
     expect(calls[0]).toEqual({ key: 'KEY', opts: { voiceId: 'voice00000001', text: 'Merhaba dünya, bu bir tanıtım.', modelId: 'eleven_multilingual_v2' } });
     expect(fs.existsSync(args.out)).toBe(true);
+  });
+
+  it('writes a provenance file binding the wav to the voice', async () => {
+    const { args } = workspace();
+    await runTts({ ...args, apiKey: 'KEY' }, fakeDeps().deps);
+    const provenancePath = path.join(path.dirname(args.out), 'voiceover.elevenlabs.json');
+    const provenance = JSON.parse(fs.readFileSync(provenancePath, 'utf8'));
+    const expectedSha = crypto.createHash('sha256').update(fs.readFileSync(args.out)).digest('hex');
+    expect(provenance).toEqual({ voiceId: 'voice00000001', sha256: expectedSha, durationSec: 3.21 });
+  });
+
+  it('CLI failure leaves tts-error.json next to job.json for the app to report', () => {
+    const { dir, args } = workspace();
+    const env = { ...process.env };
+    delete env.ELEVENLABS_API_KEY;
+    const r = spawnSync(process.execPath, [path.resolve('tools/tts-elevenlabs.mjs'), '--job', args.job, '--text-file', args.textFile, '--out', args.out], { env, encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    const err = JSON.parse(fs.readFileSync(path.join(dir, 'tts-error.json'), 'utf8'));
+    expect(err.message).toMatch(/ELEVENLABS_API_KEY/);
   });
 
   it('refuses to run without a key', async () => {

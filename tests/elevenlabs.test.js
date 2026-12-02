@@ -68,6 +68,18 @@ describe('ElevenLabs client', () => {
     await expect(c429.listVoices('k')).rejects.toMatchObject({ status: 429, message: expect.stringMatching(/kota/) });
   });
 
+  it('tells an exhausted quota (401 quota_exceeded) apart from an invalid key', async () => {
+    const quota = createElevenLabsClient({ fetchImpl: fakeFetch([{ status: 401, json: { detail: { status: 'quota_exceeded', message: 'This request exceeds your quota.' } } }]).impl });
+    const err = await quota.validateKey('k').catch(e => e);
+    expect(err.status).toBe(401);
+    expect(err.message).toMatch(/kota/);
+    expect(err.message).not.toMatch(/geçersiz/);
+    const perms = createElevenLabsClient({ fetchImpl: fakeFetch([{ status: 401, json: { detail: { status: 'missing_permissions' } } }]).impl });
+    expect((await perms.validateKey('k').catch(e => e)).message).toMatch(/izin/);
+    const paid = createElevenLabsClient({ fetchImpl: fakeFetch([{ status: 402, json: {} }]).impl });
+    expect((await paid.validateKey('k').catch(e => e)).message).toMatch(/plan/);
+  });
+
   it('reports network failures with status 0', async () => {
     const c = createElevenLabsClient({ fetchImpl: fakeFetch([new Error('ECONNRESET')]).impl });
     const err = await c.validateKey('k').catch(e => e);

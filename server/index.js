@@ -19,6 +19,7 @@ const eleven = createElevenLabsClient();
 const startRun = createJobRunner({
   paths,
   getApiKey: () => settings.getApiKey(),
+  validateKey: key => eleven.validateKey(key),
   claudeBin,
   model: process.env.CLAUDE_MODEL,
   mockAgent: mock ? runMockAgent : null,

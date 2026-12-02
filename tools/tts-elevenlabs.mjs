@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // brag ajanı bu komutu Kokoro yerine çalıştırır. Anahtar ELEVENLABS_API_KEY ortam değişkeninden gelir.
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -32,7 +34,25 @@ export async function runTts({ job, textFile, out, apiKey }, { synthesize, toWav
   await fs.writeFile(mp3Path, mp3);
   await toWav(mp3Path, out);
   const durationSec = await probeDuration(out);
+  // The app checks this file to prove the narration came from this tool and this voice.
+  const sha256 = crypto.createHash('sha256').update(await fs.readFile(out)).digest('hex');
+  await fs.writeFile(
+    path.join(path.dirname(out), 'voiceover.elevenlabs.json'),
+    JSON.stringify({ voiceId: config.voiceId, sha256, durationSec }, null, 2),
+  );
   return { durationSec, out, voiceId: config.voiceId };
+}
+
+// The agent only sees stderr; this file lets the app show the real reason and stop the run.
+function reportFailure(argv, error) {
+  const i = argv.indexOf('--job');
+  const jobPath = i > -1 ? argv[i + 1] : null;
+  if (!jobPath) return;
+  try {
+    writeFileSync(path.join(path.dirname(jobPath), 'tts-error.json'), JSON.stringify({ status: error.status ?? null, message: error.message }));
+  } catch {
+    // the job folder is gone; stderr is all we have
+  }
 }
 
 function ffmpegToWav(input, output) {
@@ -62,6 +82,7 @@ if (isMain) {
     console.log(JSON.stringify(result));
   } catch (e) {
     console.error(`TTS HATASI: ${e.message}`);
+    reportFailure(process.argv.slice(2), e);
     process.exit(1);
   }
 }
